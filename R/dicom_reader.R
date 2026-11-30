@@ -35,11 +35,46 @@ dicom_reader <- function(input, tags = list(sop_class_uid = "0008,0016"),
   dicom_prefix <- rawToChar(fraw[129:132])
   
   if (dicom_prefix != "DICM") {
-    stop("Could not find DICM prefix - input is probably not DICOM. Try manually setting the correct 'format' argument of read_mrs.")
+    # prefix is missing, so search for some DICOM tags on the assumption the
+    # data really is DICOM but the preamble is missing
+    # a preamble-less file should start directly with a data element from
+    # either the file meta information group (0002) or the identifying
+    # group (0008), stored little endian
+    first_group <- rawToHex(fraw[1:2])
+
+    # additionally check the next element is in the same group to reduce the
+    # chance of a false positive on non-DICOM data
+    if (first_group %in% c("0002", "0008")) {
+      first_vr <- suppressWarnings(try(rawToChar(fraw[5:6]), TRUE))
+      explicit <- !inherits(first_vr, "try-error") &&
+                  grepl("^[A-Z]{2}$", first_vr)
+      if (explicit) {
+        if (first_vr %in% c("OB", "OW", "OF", "SQ", "UN", "UT")) {
+          first_len <- read_uint32(fraw[9:12])
+          next_pos  <- 12 + first_len
+        } else {
+          first_len <- read_uint16(fraw[7:8])
+          next_pos  <- 8 + first_len
+        }
+      } else {
+        first_len <- read_uint32(fraw[5:8])
+        next_pos  <- 8 + first_len
+      }
+
+      dicom_like <- (next_pos + 2) <= length(fraw) &&
+                    rawToHex(fraw[next_pos + 1:2]) == first_group
+    } else {
+      dicom_like <- FALSE
+    }
+
+    if (!dicom_like) {
+      stop("Input is probably not DICOM. Try manually setting the correct 'format' argument of read_mrs.")
+    }
+    # no preamble to strip, so parse from the first byte
+  } else {
+    # strip the preamble
+    fraw <- fraw[133:length(fraw)]
   }
-  
-  # strip the preamble
-  fraw <- fraw[133:length(fraw)]
   
   # prepare the output structure
   out <- tags
