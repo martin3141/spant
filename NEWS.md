@@ -3,6 +3,10 @@
   read_fslmrs_json_basis_dir to optionally conjugate the basis data.
 * Fixed read_fslmrs_json_basis_dir failing when the directory contains a
   single json file.
+* dicom_reader (and therefore read_mrs) now accepts DICOM files with a
+  missing 128 byte preamble and "DICM" prefix.
+* The fs argument of read_mrs now overrides the sampling frequency determined
+  from the data for all formats.
 
 # spant 4.5.0
 * Bug fix for read_basis_niidir function.

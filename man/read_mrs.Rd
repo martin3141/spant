@@ -29,7 +29,9 @@ be assumed to be a Siemens ima dynamic data if the path is a directory.}
 
 \item{ft}{transmitter frequency in Hz (required for list_data format).}
 
-\item{fs}{sampling frequency in Hz (required for list_data format).}
+\item{fs}{sampling frequency in Hz (required for list_data and lcm_raw
+formats). For other formats, if specified, this value will override the
+sampling frequency determined from the data.}
 
 \item{ref}{reference value for ppm scale (required for list_data format).}
 

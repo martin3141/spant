@@ -18,7 +18,9 @@ mrs_data <- function(data, ft, resolution, ref, nuc, freq_domain, affine,
 #' specified, the format will be guessed from the filename extension, or will
 #' be assumed to be a Siemens ima dynamic data if the path is a directory.
 #' @param ft transmitter frequency in Hz (required for list_data format).
-#' @param fs sampling frequency in Hz (required for list_data format).
+#' @param fs sampling frequency in Hz (required for list_data and lcm_raw
+#' formats). For other formats, if specified, this value will override the
+#' sampling frequency determined from the data.
 #' @param ref reference value for ppm scale (required for list_data format).
 #' @param n_ref_scans override the number of water reference scans detected in
 #' the file header (GE p-file only).
@@ -58,16 +60,12 @@ read_mrs <- function(path, format = NULL, ft = NULL, fs = NULL, ref = NULL,
   
   if (!file.exists(path)) stop("Error, read_mrs file does not exist.")
   
+  # try and guess the format from the filename extension
+  if (is.null(format) & !dir.exists(path)) format <- guess_mrs_format(path) 
+  
   if (dir.exists(path)) {
     res <- read_ima_dyn_dir(dir = path, extra = extra, verbose = verbose)
-    if (!is.null(fid_filt_dist)) res$meta$fid_filt_dist <- fid_filt_dist
-    return(res)
-  }
-  
-  # try and guess the format from the filename extension
-  if (is.null(format)) format <- guess_mrs_format(path) 
-  
-  if (format == "spar_sdat") {
+  } else if (format == "spar_sdat") {
     res <- read_spar_sdat(path, extra)
   } else if (format == "rda") {
     res <- read_rda(path, extra)
@@ -106,15 +104,21 @@ read_mrs <- function(path, format = NULL, ft = NULL, fs = NULL, ref = NULL,
     stop("Unrecognised file format.")
   }
   
-  if (!is.null(fid_filt_dist)) {
-    if (identical(class(res), c("list", "mrs_data"))) {
-      res$metab$meta$fid_filt_dist <- fid_filt_dist
-      if (!is.null(res$ref)) res$ref$meta$fid_filt_dist <- fid_filt_dist
-      if (!is.null(res$ref_ecc)) res$ref_ecc$meta$fid_filt_dist <- fid_filt_dist
-    } else {
-      res$meta$fid_filt_dist <- fid_filt_dist
-    }
+  # apply any user overrides to the mrs_data object(s)
+  override <- function(mrs_data) {
+    if (!is.null(fid_filt_dist)) mrs_data$meta$fid_filt_dist <- fid_filt_dist
+    if (!is.null(fs)) mrs_data$resolution[7] <- 1 / fs
+    mrs_data
   }
+  
+  if (identical(class(res), c("list", "mrs_data"))) {
+    res$metab <- override(res$metab)
+    if (!is.null(res$ref))     res$ref     <- override(res$ref)
+    if (!is.null(res$ref_ecc)) res$ref_ecc <- override(res$ref_ecc)
+  } else {
+    res <- override(res)
+  }
+  
   return(res)
 }
 
