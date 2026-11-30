@@ -17,7 +17,8 @@ read_mrs(
   extra = NULL,
   fid_filt_dist = NULL,
   crop_td_pts_start = NULL,
-  crop_td_pts_end = NULL
+  crop_td_pts_end = NULL,
+  combine_dyns = FALSE
 )
 }
 \arguments{
@@ -63,9 +64,16 @@ to the first data point.}
 \item{crop_td_pts_end}{last time-domain data point to keep. If specified,
 the FID will be cropped using \code{\link{crop_td_pts}}. Defaults to the
 last data point.}
+
+\item{combine_dyns}{combine multiple single-voxel (SVS) datasets, matched by
+\code{path}, into a single dynamic MRS data object using
+\code{\link{append_dyns}} (default = FALSE). Datasets are combined in the
+order given by \code{path}, with wildcard matches sorted alphabetically.
+When FALSE, multiple datasets are returned as a list.}
 }
 \value{
-MRS data object.
+MRS data object, or a list of MRS data objects when \code{path}
+matches multiple datasets and \code{combine_dyns} is FALSE.
 }
 \description{
 Read MRS data from the filesystem.

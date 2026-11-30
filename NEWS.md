@@ -9,6 +9,8 @@
   from the data for all formats.
 * Added crop_td_pts_start and crop_td_pts_end arguments to read_mrs to
   optionally crop the time-domain data points of the FID on loading.
+* Added a combine_dyns argument to read_mrs to combine multiple SVS datasets
+  into a single dynamic MRS data object.
 
 # spant 4.5.0
 * Bug fix for read_basis_niidir function.

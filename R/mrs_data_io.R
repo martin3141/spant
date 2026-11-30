@@ -41,7 +41,13 @@ mrs_data <- function(data, ft, resolution, ref, nuc, freq_domain, affine,
 #' @param crop_td_pts_end last time-domain data point to keep. If specified,
 #' the FID will be cropped using \code{\link{crop_td_pts}}. Defaults to the
 #' last data point.
-#' @return MRS data object.
+#' @param combine_dyns combine multiple single-voxel (SVS) datasets, matched by
+#' \code{path}, into a single dynamic MRS data object using
+#' \code{\link{append_dyns}} (default = FALSE). Datasets are combined in the
+#' order given by \code{path}, with wildcard matches sorted alphabetically.
+#' When FALSE, multiple datasets are returned as a list.
+#' @return MRS data object, or a list of MRS data objects when \code{path}
+#' matches multiple datasets and \code{combine_dyns} is FALSE.
 #' @examples
 #' fname <- system.file("extdata", "philips_spar_sdat_WS.SDAT", package = "spant")
 #' mrs_data <- read_mrs(fname)
@@ -51,7 +57,8 @@ read_mrs <- function(path, format = NULL, ft = NULL, fs = NULL, ref = NULL,
                      n_ref_scans = NULL, full_fid = FALSE,
                      omit_svs_ref_scans = TRUE, verbose = FALSE,
                      extra = NULL, fid_filt_dist = NULL,
-                     crop_td_pts_start = NULL, crop_td_pts_end = NULL) {
+                     crop_td_pts_start = NULL, crop_td_pts_end = NULL,
+                     combine_dyns = FALSE) {
   
   # glob the input and check the result is sane
   path <- Sys.glob(path)
@@ -59,12 +66,36 @@ read_mrs <- function(path, format = NULL, ft = NULL, fs = NULL, ref = NULL,
   if (length(path) == 0) stop("Error, read_mrs file not found.")
   
   if (length(path) > 1) {
-    return(lapply(path, read_mrs, format = format, ft = ft, fs = fs, ref = ref,
+    res <- lapply(path, read_mrs, format = format, ft = ft, fs = fs, ref = ref,
                   n_ref_scans = n_ref_scans, full_fid = full_fid,
                   omit_svs_ref_scans = omit_svs_ref_scans, verbose = verbose,
                   extra = extra, fid_filt_dist = fid_filt_dist,
                   crop_td_pts_start = crop_td_pts_start,
-                  crop_td_pts_end = crop_td_pts_end))
+                  crop_td_pts_end = crop_td_pts_end)
+    
+    if (!combine_dyns) return(res)
+    
+    # check all datasets are single mrs_data objects from a single voxel
+    for (n in seq_along(res)) {
+      if (!identical(class(res[[n]]), "mrs_data")) {
+        stop(paste0("combine_dyns is only supported for files containing a ",
+                    "single mrs_data object, but ", path[n], " does not."))
+      }
+      if (any(dim(res[[n]]$data)[2:4] != 1)) {
+        stop(paste0("combine_dyns is only supported for single-voxel data, ",
+                    "but ", path[n], " contains multiple voxels."))
+      }
+    }
+    
+    # check the number of data points match
+    pts <- sapply(res, Npts)
+    if (length(unique(pts)) != 1) {
+      stop(paste0("combine_dyns requires all datasets to have the same number ",
+                  "of data points, found : ", paste(unique(pts),
+                                                    collapse = ", ")))
+    }
+    
+    return(append_dyns(res))
   }
   
   if (!file.exists(path)) stop("Error, read_mrs file does not exist.")
