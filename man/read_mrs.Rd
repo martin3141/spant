@@ -15,7 +15,9 @@ read_mrs(
   omit_svs_ref_scans = TRUE,
   verbose = FALSE,
   extra = NULL,
-  fid_filt_dist = NULL
+  fid_filt_dist = NULL,
+  crop_td_pts_start = NULL,
+  crop_td_pts_end = NULL
 )
 }
 \arguments{
@@ -53,6 +55,14 @@ in subsequent analysis steps, eg id or grouping variables.}
 brick-wall filter being used to downsample the data. Default is to auto
 detect this from the data, but TRUE or FALSE options can be given to override
 detection.}
+
+\item{crop_td_pts_start}{first time-domain data point to keep. If
+specified, the FID will be cropped using \code{\link{crop_td_pts}}. Defaults
+to the first data point.}
+
+\item{crop_td_pts_end}{last time-domain data point to keep. If specified,
+the FID will be cropped using \code{\link{crop_td_pts}}. Defaults to the
+last data point.}
 }
 \value{
 MRS data object.

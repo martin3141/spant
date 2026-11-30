@@ -35,6 +35,12 @@ mrs_data <- function(data, ft, resolution, ref, nuc, freq_domain, affine,
 #' brick-wall filter being used to downsample the data. Default is to auto
 #' detect this from the data, but TRUE or FALSE options can be given to override
 #' detection.
+#' @param crop_td_pts_start first time-domain data point to keep. If
+#' specified, the FID will be cropped using \code{\link{crop_td_pts}}. Defaults
+#' to the first data point.
+#' @param crop_td_pts_end last time-domain data point to keep. If specified,
+#' the FID will be cropped using \code{\link{crop_td_pts}}. Defaults to the
+#' last data point.
 #' @return MRS data object.
 #' @examples
 #' fname <- system.file("extdata", "philips_spar_sdat_WS.SDAT", package = "spant")
@@ -44,7 +50,8 @@ mrs_data <- function(data, ft, resolution, ref, nuc, freq_domain, affine,
 read_mrs <- function(path, format = NULL, ft = NULL, fs = NULL, ref = NULL,
                      n_ref_scans = NULL, full_fid = FALSE,
                      omit_svs_ref_scans = TRUE, verbose = FALSE,
-                     extra = NULL, fid_filt_dist = NULL) {
+                     extra = NULL, fid_filt_dist = NULL,
+                     crop_td_pts_start = NULL, crop_td_pts_end = NULL) {
   
   # glob the input and check the result is sane
   path <- Sys.glob(path)
@@ -55,7 +62,9 @@ read_mrs <- function(path, format = NULL, ft = NULL, fs = NULL, ref = NULL,
     return(lapply(path, read_mrs, format = format, ft = ft, fs = fs, ref = ref,
                   n_ref_scans = n_ref_scans, full_fid = full_fid,
                   omit_svs_ref_scans = omit_svs_ref_scans, verbose = verbose,
-                  extra = extra, fid_filt_dist = fid_filt_dist))
+                  extra = extra, fid_filt_dist = fid_filt_dist,
+                  crop_td_pts_start = crop_td_pts_start,
+                  crop_td_pts_end = crop_td_pts_end))
   }
   
   if (!file.exists(path)) stop("Error, read_mrs file does not exist.")
@@ -108,6 +117,10 @@ read_mrs <- function(path, format = NULL, ft = NULL, fs = NULL, ref = NULL,
   override <- function(mrs_data) {
     if (!is.null(fid_filt_dist)) mrs_data$meta$fid_filt_dist <- fid_filt_dist
     if (!is.null(fs)) mrs_data$resolution[7] <- 1 / fs
+    if (!is.null(crop_td_pts_start) | !is.null(crop_td_pts_end)) {
+      mrs_data <- crop_td_pts(mrs_data, start = crop_td_pts_start,
+                              end = crop_td_pts_end)
+    }
     mrs_data
   }
   
