@@ -32,9 +32,9 @@ dicom_reader <- function(input, tags = list(sop_class_uid = "0008,0016"),
   }
   
   # skip the 128 byte preamble and read the next 4 bytes (should be "DICM")
-  dicom_prefix <- rawToChar(fraw[129:132])
-  
-  if (dicom_prefix != "DICM") {
+  # compare as raw rather than using rawToChar, which errors if the bytes
+  # contain a nul (common when the preamble is missing)
+  if (!identical(fraw[129:132], charToRaw("DICM"))) {
     # prefix is missing, so search for some DICOM tags on the assumption the
     # data really is DICOM but the preamble is missing
     # a preamble-less file should start directly with a data element from
