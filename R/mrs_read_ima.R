@@ -8,11 +8,13 @@ read_ima <- function(fraw, verbose = FALSE, extra) {
   # works for CMRR MPRESS, but not CMRR sLASER
   if (!vars$rm_oversampling) vars$N <- vars$N * 2
   
-  # somewhat dirty hack
+  # dirty hack to deal with a problem with svs_slaser_dkd when rm oversampling
+  # is chosen, essentially reverts to conventionally downsampled data
   if (!vars$rm_oversampling & 
       vars$seq_fname == "%CustomerSeq%\\svs_slaser_dkd") {
     vars$N <- vars$N / 2 
     vars$fs <- vars$fs / 2
+    rm_oversampling <- TRUE
   }
   
   # calculate expected size of data points
