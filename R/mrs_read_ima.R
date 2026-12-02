@@ -14,7 +14,7 @@ read_ima <- function(fraw, verbose = FALSE, extra) {
       vars$seq_fname == "%CustomerSeq%\\svs_slaser_dkd") {
     vars$N <- vars$N / 2 
     vars$fs <- vars$fs / 2
-    rm_oversampling <- TRUE
+    vars$rm_oversampling <- TRUE
   }
   
   # calculate expected size of data points
