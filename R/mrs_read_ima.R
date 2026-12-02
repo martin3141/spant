@@ -13,7 +13,6 @@ read_ima <- function(fraw, verbose = FALSE, extra) {
   if (!vars$rm_oversampling & 
       vars$seq_fname == "%CustomerSeq%\\svs_slaser_dkd") {
     vars$N <- vars$N / 2 
-    vars$fs <- vars$fs / 2
     vars$rm_oversampling <- TRUE
   }
   
