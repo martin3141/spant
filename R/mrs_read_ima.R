@@ -9,11 +9,12 @@ read_ima <- function(fraw, verbose = FALSE, extra) {
   if (!vars$rm_oversampling) vars$N <- vars$N * 2
   
   # dirty hack to deal with a problem with svs_slaser_dkd when rm oversampling
-  # is chosen, essentially reverts to conventionally downsampled data
+  # is chosen, essentially reverts to conventionally downsampled data but the
+  # resulting data has quadrature 
   if (!vars$rm_oversampling & 
       vars$seq_fname == "%CustomerSeq%\\svs_slaser_dkd") {
-    vars$N <- vars$N / 2 
-    vars$rm_oversampling <- TRUE
+    vars$N  <- vars$N / 2 
+    vars$fs <- vars$fs / 2
   }
   
   # calculate expected size of data points
