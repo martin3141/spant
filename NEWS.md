@@ -1,4 +1,6 @@
 # spant 4.6.0
+* Added read_twix_noise to read the noise-adjustment scan from Siemens TWIX
+  files, e.g. for estimating coil noise in coil combination.
 * Added a conj argument to read_fslmrs_json_basis_file and
   read_fslmrs_json_basis_dir to optionally conjugate the basis data.
 * Fixed read_fslmrs_json_basis_dir failing when the directory contains a

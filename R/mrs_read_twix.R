@@ -452,6 +452,149 @@ read_twix <- function(fname, verbose, full_fid = FALSE,
   }
 }
 
+#' Read the noise-adjustment scan from a Siemens TWIX file.
+#'
+#' Siemens TWIX files usually contain a noise-adjustment scan, acquired without
+#' RF excitation, that [read_mrs()] skips. In multi-measurement (VD/VE and
+#' later) files it is normally stored as a separate measurement before the
+#' main acquisition. This function reads every line flagged as a
+#' noise-adjustment scan and returns them as a single `mrs_data` object. It
+#' can be used to estimate the coil noise covariance for coil combination, for
+#' example:
+#' `comb_coils(metab, ref, noise = read_twix_noise(fname))` or
+#' `comb_coils_svs_gls(metab, noise_mrs = read_twix_noise(fname))`.
+#'
+#' All noise lines are concatenated along the time-domain dimension, giving one
+#' dynamic with one series per coil. These points are therefore not a real FID.
+#' The sampling interval is taken from the main acquisition's header and is a
+#' placeholder only: the noise scan may have been acquired with a different
+#' dwell time. Only the relative noise statistics between coils should be used.
+#' @param fname TWIX file name.
+#' @param verbose print information to the console.
+#' @return `mrs_data` object containing the noise samples
+#' (1 dynamic, Ncoils coils, Nlines x Nsamples points).
+#' @export
+read_twix_noise <- function(fname, verbose = FALSE) {
+
+  fbytes <- file.size(fname)
+
+  con <- file(fname, "rb")
+  on.exit(close(con))
+
+  first_int  <- read_uint32(con)
+  second_int <- read_uint32(con)
+
+  if ((first_int < 10000) && (second_int <= 64)) {
+    version <- "vd"
+    Nscans <- second_int
+    read_uint32(con) # measID
+    read_uint32(con) # fileID
+    meas_offsets <- rep(NA, Nscans)
+    for (z in seq(Nscans)) {
+      meas_offsets[z] <- read_uint64(con)
+      read_uint64(con) # measLength
+      seek(con, 152 - 16, "current")
+    }
+    data_starts <- rep(NA, Nscans)
+    for (z in seq(Nscans)) {
+      seek(con, meas_offsets[z])
+      data_starts[z] <- meas_offsets[z] + read_uint32(con)
+    }
+    txt_offset <- meas_offsets[Nscans]
+  } else {
+    version <- "vb"
+    Nscans <- 1
+    data_starts <- first_int
+    txt_offset <- 0
+  }
+
+  if (verbose) cat(paste("TWIX version    :", version, "\n"))
+  if (verbose) cat(paste("Measurements    :", Nscans, "\n"))
+
+  noise_lines <- list()
+
+  for (z in seq(Nscans)) {
+    cPos <- data_starts[z]
+    while (TRUE) {
+      seek(con, cPos, "start")
+      ulDMALength_bin <- intToBits(read_int32(con))
+      ulDMALength <- sum(2^.subset(0:24, as.logical(ulDMALength_bin[1:25])))
+
+      seek(con, cPos + ifelse(version == "vb", 20, 40), "start")
+      info_bits <- c(as.logical(intToBits(read_int32(con))),
+                     as.logical(intToBits(read_int32(con))))
+      samples_in_scan <- read_uint16(con)
+      used_channels   <- read_uint16(con)
+
+      MDH_ACQEND       <- info_bits[1]
+      MDH_SYNCDATA     <- info_bits[6]
+      MDH_NOISEADJSCAN <- info_bits[26]
+
+      if (!MDH_SYNCDATA && !MDH_ACQEND && (ulDMALength != 0)) {
+        if (version == "vb") {
+          ulDMALength <- (2 * 4 * samples_in_scan + 128) * used_channels
+        } else {
+          ulDMALength <- 192 + (2 * 4 * samples_in_scan + 32) * used_channels
+        }
+      }
+
+      if (MDH_NOISEADJSCAN && !MDH_SYNCDATA && !MDH_ACQEND) {
+        line <- matrix(NA_complex_, used_channels, samples_in_scan)
+        for (x in 0:(used_channels - 1)) {
+          if (version == "vb") {
+            seek(con, 128 + cPos + x * (2 * 4 * samples_in_scan + 128),
+                 "start")
+          } else {
+            seek(con, 192 + 32 + cPos + x * (2 * 4 * samples_in_scan + 32),
+                 "start")
+          }
+          fid <- readBin(con, "numeric", size = 4L, n = samples_in_scan * 2,
+                         endian = "little")
+          if (length(fid) != samples_in_scan * 2) {
+            stop("Unexpected number of data points in noise scan.")
+          }
+          # same convention as read_twix
+          line[x + 1,] <- fid[c(TRUE, FALSE)] - 1i * fid[c(FALSE, TRUE)]
+        }
+        noise_lines[[length(noise_lines) + 1]] <- line
+      }
+
+      if (MDH_ACQEND || (ulDMALength == 0)) break
+
+      cPos <- cPos + ulDMALength
+      if (cPos >= fbytes) break
+    }
+  }
+
+  if (length(noise_lines) == 0) {
+    stop("No noise-adjustment scan data found in the TWIX file.")
+  }
+
+  Ncoils <- unique(sapply(noise_lines, nrow))
+  if (length(Ncoils) != 1) {
+    stop("Noise-adjustment lines have inconsistent numbers of coils.")
+  }
+
+  # concatenate lines along the time-domain dimension (coils x points)
+  noise <- do.call(cbind, noise_lines)
+
+  if (verbose) cat(paste("Noise lines     :", length(noise_lines), "\n"))
+  if (verbose) cat(paste("Coils           :", Ncoils, "\n"))
+  if (verbose) cat(paste("Noise points    :", ncol(noise), "\n"))
+
+  vars  <- read_siemens_txt_hdr(fname, version, FALSE, offset = txt_offset)
+  paras <- calc_siemens_paras(vars, FALSE)
+
+  data <- array(t(noise), dim = c(ncol(noise), Ncoils, 1, 1, 1, 1, 1))
+  data <- aperm(data, c(7, 6, 5, 4, 3, 2, 1))
+
+  mrs_data(data = data, ft = vars$ft, resolution = paras$res,
+           ref = paras$ref, nuc = paras$nuc, freq_domain = rep(FALSE, 7),
+           affine = paras$affine,
+           meta = list(Manufacturer = "Siemens", NoiseScan = TRUE),
+           extra = NULL)
+}
+
 #' Read the text format header found in Siemens IMA and TWIX data files.
 #' @param input file name to read or raw data.
 #' @param version software version, can be "vb" or "vd".
