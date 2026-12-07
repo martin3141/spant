@@ -587,9 +587,9 @@ abfit <- function(y, acq_paras, basis, opts = NULL) {
       if (omit_ls_asym[m] & omit_glb[m]) {
         damp_mat[, m] <- 1 + 0i
       } else if (omit_ls_asym[m] & !omit_glb[m]) {
-        damp_mat[, m] <- asy_pvoigt_ls(fs, N, par[2], 1, 0, TRUE)
+        damp_mat[, m] <- asy_pvoigt_ls(fs, N, res$par[2], 1, 0, TRUE)
       } else if (!omit_ls_asym[m] & omit_glb[m]) {
-        damp_mat[, m] <- asy_pvoigt_ls(fs, N, 0, 1, par[4], TRUE)
+        damp_mat[, m] <- asy_pvoigt_ls(fs, N, 0, 1, res$par[4], TRUE)
       }
     }
   }

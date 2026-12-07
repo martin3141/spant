@@ -13,6 +13,10 @@
   optionally crop the time-domain data points of the FID on loading.
 * Added a combine_dyns argument to read_mrs to combine multiple SVS datasets
   into a single dynamic MRS data object.
+* Fixed ABfit using the starting (rather than fitted) global linewidth and
+  asymmetry values for broad (Lip / MM) signals when calculating the final
+  amplitudes, fit and CRLBs with broad_asym = FALSE or broad_glb = FALSE, e.g.
+  fit_svs_btrg_v1.
 
 # spant 4.5.0
 * Bug fix for read_basis_niidir function.
